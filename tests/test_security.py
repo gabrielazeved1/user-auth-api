@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from jwt import decode, encode
 
+from user_auth_api import security
 from user_auth_api.security import (
     create_access_token,
     create_refresh_token,
@@ -135,3 +136,22 @@ def test_refresh_token_on_protected_route_returns_401(client, user):
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_login_with_unknown_email_still_verifies_password(client, monkeypatch):
+    calls = []
+    original = security.verify_password
+
+    def spy(*args):
+        calls.append(args)
+        return original(*args)
+
+    monkeypatch.setattr(security, "verify_password", spy)
+
+    response = client.post(
+        "/token",
+        data={"username": "naoexiste@test.com", "password": "senha1234"},
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert calls == [("senha1234", security.DUMMY_PASSWORD_HASH)]

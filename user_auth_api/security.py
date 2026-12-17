@@ -15,6 +15,7 @@ from user_auth_api.models import User
 from user_auth_api.settings import settings
 
 pwd_context = PasswordHash.recommended()
+DUMMY_PASSWORD_HASH = pwd_context.hash("dummy-password")
 
 
 def _create_token(
@@ -58,6 +59,22 @@ def get_password_hash(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
+
+
+def authenticate_user(
+    session: Session, email: str, password: str
+) -> User | None:
+    user = session.scalar(select(User).where(User.email == email))
+
+    if not user:
+        # mantém o tempo de resposta igual para emails inexistentes
+        verify_password(password, DUMMY_PASSWORD_HASH)
+        return None
+
+    if not verify_password(password, user.password):
+        return None
+
+    return user
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
