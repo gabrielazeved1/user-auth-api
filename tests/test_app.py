@@ -257,3 +257,19 @@ def test_read_users_with_invalid_pagination_returns_422(client, token, query):
     )
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.parametrize(
+    "username", ["", "ab", "a" * 31, "com espaco", "alice!"]
+)
+def test_create_user_with_invalid_username_returns_422(client, username):
+    response = client.post(
+        "/users/",
+        json={
+            "username": username,
+            "email": "alice@example.com",
+            "password": "senha1234",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
