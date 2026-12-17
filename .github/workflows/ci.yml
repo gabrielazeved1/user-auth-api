@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///database.db
+      SECRET_KEY: ci-secret-key
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: instalar poetry
+        run: pipx install poetry
+
+      - name: instalar dependências
+        run: poetry install --no-interaction
+
+      - name: lint
+        run: |
+          poetry run ruff check
+          poetry run ruff format --check
+
+      - name: testes
+        run: poetry run pytest --cov=user_auth_api --cov-report=term-missing
