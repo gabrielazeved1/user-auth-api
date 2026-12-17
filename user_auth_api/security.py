@@ -136,6 +136,12 @@ def revoke_user_refresh_tokens(session: Session, user_id: int) -> None:
     )
 
 
+def revoke_refresh_token(session: Session, token: str) -> None:
+    db_token = _get_refresh_token(session, token)
+    db_token.revoked = True
+    session.commit()
+
+
 def rotate_refresh_token(session: Session, token: str) -> User:
     db_token = _get_refresh_token(session, token)
 

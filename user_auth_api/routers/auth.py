@@ -9,6 +9,7 @@ from user_auth_api.schemas import RefreshTokenRequest, Token
 from user_auth_api.security import (
     authenticate_user,
     issue_tokens,
+    revoke_refresh_token,
     rotate_refresh_token,
 )
 
@@ -38,3 +39,8 @@ def refresh_access_token(
     user = rotate_refresh_token(session, body.refresh_token)
 
     return issue_tokens(session, user)
+
+
+@router.post("/logout", status_code=HTTPStatus.NO_CONTENT)
+def logout(body: RefreshTokenRequest, session: SessionDep) -> None:
+    revoke_refresh_token(session, body.refresh_token)

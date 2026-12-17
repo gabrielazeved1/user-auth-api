@@ -68,3 +68,27 @@ def test_refresh_with_unknown_jti_returns_401(client, user):
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_logout_revokes_refresh_token(client, user):
+    token = login(client, user)["refresh_token"]
+
+    response = client.post("/logout", json={"refresh_token": token})
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert refresh(client, token).status_code == HTTPStatus.UNAUTHORIZED
+
+
+def test_logout_keeps_other_sessions(client, user):
+    token = login(client, user)["refresh_token"]
+    other_session = login(client, user)["refresh_token"]
+
+    client.post("/logout", json={"refresh_token": token})
+
+    assert refresh(client, other_session).status_code == HTTPStatus.OK
+
+
+def test_logout_with_invalid_token_returns_401(client):
+    response = client.post("/logout", json={"refresh_token": "invalido"})
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
