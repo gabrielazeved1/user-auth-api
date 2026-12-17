@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -52,8 +53,8 @@ def create_user(user: UserSchema, session: SessionDep) -> User:
 def read_users(
     session: SessionDep,
     current_user: CurrentUser,
-    skip: int = 0,
-    limit: int = 100,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> dict[str, Sequence[User]]:
     users = session.scalars(select(User).offset(skip).limit(limit)).all()
     return {"users": users}

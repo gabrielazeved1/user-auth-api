@@ -1,5 +1,6 @@
 from http import HTTPStatus
 
+import pytest
 from sqlalchemy import select
 
 from user_auth_api.models import User
@@ -234,6 +235,25 @@ def test_update_user_with_short_password_returns_422(client, user, token):
             "email": user.email,
             "password": "curta",
         },
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_read_users_with_pagination(client, user, other_user, token):
+    headers = {"Authorization": f"Bearer {token}"}
+
+    first = client.get("/users/?limit=1", headers=headers).json()
+    second = client.get("/users/?skip=1&limit=1", headers=headers).json()
+
+    assert [u["id"] for u in first["users"]] == [user.id]
+    assert [u["id"] for u in second["users"]] == [other_user.id]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=101", "skip=-1"])
+def test_read_users_with_invalid_pagination_returns_422(client, token, query):
+    response = client.get(
+        f"/users/?{query}", headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
