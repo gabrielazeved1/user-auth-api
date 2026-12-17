@@ -7,7 +7,7 @@ from jwt import decode, encode
 from user_auth_api.security import create_access_token, settings
 
 
-def test_jwt():
+def test_create_access_token():
     data = {"test": "test"}
     token = create_access_token(data)
 
@@ -19,7 +19,7 @@ def test_jwt():
     assert "exp" in decoded
 
 
-def test_jwt_invalid_token(client):
+def test_invalid_token_returns_401(client):
     response = client.delete(
         "/users/1", headers={"Authorization": "Bearer token-invalido"}
     )
@@ -28,7 +28,7 @@ def test_jwt_invalid_token(client):
     assert response.json() == {"detail": "Could not validate credentials"}
 
 
-def test_token_sem_sub_retorna_401(client):
+def test_token_without_sub_returns_401(client):
     data = {"no-email": "test"}
     token = create_access_token(data)
 
@@ -41,7 +41,7 @@ def test_token_sem_sub_retorna_401(client):
     assert response.json() == {"detail": "Could not validate credentials"}
 
 
-def test_token_de_usuario_inexistente_retorna_401(client):
+def test_token_for_missing_user_returns_401(client):
     data = {"sub": "test@test"}
     token = create_access_token(data)
 

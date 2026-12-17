@@ -3,7 +3,7 @@ from http import HTTPStatus
 from user_auth_api.schemas import UserPublic
 
 
-def test_root_deve_retornar_ok_e_ola_mundo(client):
+def test_read_root_returns_hello(client):
     response = client.get("/")
 
     assert response.status_code == HTTPStatus.OK
@@ -27,7 +27,7 @@ def test_create_user(client):
     }
 
 
-def test_read_users(client):
+def test_read_users_empty(client):
     response = client.get("/users")
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {"users": []}
@@ -57,7 +57,7 @@ def test_update_user(client, user, token):
     }
 
 
-def test_update_integrity_error(client, user, token):
+def test_update_user_with_existing_username_returns_409(client, user, token):
     client.post(
         "/users",
         json={

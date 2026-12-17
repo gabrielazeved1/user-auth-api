@@ -5,7 +5,7 @@ from sqlalchemy import select
 from user_auth_api.models import User
 
 
-def test_create_user(session, mock_db_time):
+def test_create_user_in_db(session, mock_db_time):
     with mock_db_time(model=User) as time:
         new_user = User(
             username="alice", password="secret", email="teste@test"
