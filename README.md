@@ -17,15 +17,20 @@ O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e b
 - pipeline de CI no GitHub Actions (lint, formatação e testes)
 - Docker Compose com PostgreSQL e migrations aplicadas na subida
 - tokens tipados: access e refresh não são intercambiáveis
+- login com tempo de resposta constante, evitando descobrir emails cadastrados
+- código organizado em routers, com dependências via `Annotated` e tipagem completa
 
 ## Funcionalidades
 
 - cadastro de usuários com senha armazenada em hash **Argon2**
 - login via OAuth2 password flow, retornando **access token** (30 min) e **refresh token** (7 dias)
 - renovação de sessão via refresh token, sem precisar da senha
-- senha com no mínimo 8 caracteres
+- validação de entrada: senha com no mínimo 8 caracteres, username de 3 a 30 caracteres (letras, números e `_`)
+- paginação com limites (`skip >= 0`, `limit` entre 1 e 100)
+- token identifica o usuário pelo `id`, continuando válido após troca de email
 - listagem, edição e remoção protegidas: cada usuário só altera a própria conta
 - respostas de erro consistentes: `401`, `403`, `409`, `422`
+- health check em `/health`
 - migrations versionadas com Alembic
 - documentação interativa gerada automaticamente (Swagger / ReDoc)
 
@@ -49,11 +54,11 @@ O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e b
 
 | Método | Rota | Descrição | Auth |
 | --- | --- | --- | --- |
-| `GET` | `/` | health check | não |
+| `GET` | `/health` | health check | não |
 | `POST` | `/users/` | cria usuário | não |
 | `GET` | `/users/` | lista usuários (`skip`, `limit`) | sim |
 | `PUT` | `/users/{id}` | atualiza o próprio usuário | sim |
-| `DELETE` | `/users/{id}` | remove o próprio usuário | sim |
+| `DELETE` | `/users/{id}` | remove o próprio usuário (`204`) | sim |
 | `POST` | `/token` | gera access e refresh token | não |
 | `POST` | `/token/refresh` | renova os tokens | refresh token |
 
@@ -121,7 +126,7 @@ Cada token carrega um claim `type`: o refresh token é recusado nas rotas proteg
 | token ausente, inválido ou expirado | `401 Unauthorized` |
 | tentar alterar outro usuário | `403 Forbidden` |
 | username ou email já cadastrado | `409 Conflict` |
-| senha com menos de 8 caracteres | `422 Unprocessable Entity` |
+| senha curta, username inválido ou paginação fora do limite | `422 Unprocessable Entity` |
 
 ## Como rodar
 
@@ -185,8 +190,8 @@ Roda lint, testes com cobertura e gera o relatório HTML em `htmlcov/`. Os teste
 
 | Arquivo | O que cobre |
 | --- | --- |
-| `tests/test_app.py` | endpoints, permissões e conflitos |
-| `tests/test_security.py` | geração e validação de JWT, refresh token, tokens inválidos e expirados |
+| `tests/test_app.py` | endpoints, permissões, conflitos, validação e paginação |
+| `tests/test_security.py` | JWT, refresh token, tokens inválidos e expirados, enumeração de usuários |
 | `tests/test_db.py` | persistência do modelo |
 | `tests/conftest.py` | fixtures de banco, cliente, usuários e token |
 
@@ -201,12 +206,15 @@ poetry run task format
 
 ```text
 user_auth_api/
-├── app.py         # rotas
-├── database.py    # engine e sessão
-├── models.py      # modelos SQLAlchemy
-├── schemas.py     # schemas Pydantic
-├── security.py    # hash de senha e JWT
-└── settings.py    # configuração via variáveis de ambiente
+├── app.py           # criação da app e health check
+├── routers/
+│   ├── auth.py      # login e refresh token
+│   └── users.py     # crud de usuários
+├── database.py      # engine e sessão
+├── models.py        # modelos SQLAlchemy
+├── schemas.py       # schemas Pydantic
+├── security.py      # hash de senha, JWT e usuário autenticado
+└── settings.py      # configuração via variáveis de ambiente
 migrations/        # migrations Alembic
 tests/             # testes
 Dockerfile
