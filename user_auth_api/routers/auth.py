@@ -8,8 +8,8 @@ from user_auth_api.database import SessionDep
 from user_auth_api.schemas import RefreshTokenRequest, Token
 from user_auth_api.security import (
     authenticate_user,
-    get_user_from_token,
     issue_tokens,
+    rotate_refresh_token,
 )
 
 router = APIRouter(tags=["auth"])
@@ -28,13 +28,13 @@ def login_for_access_token(
             detail="Incorrect email or password",
         )
 
-    return issue_tokens(user)
+    return issue_tokens(session, user)
 
 
 @router.post("/token/refresh", response_model=Token)
 def refresh_access_token(
     body: RefreshTokenRequest, session: SessionDep
 ) -> dict[str, str]:
-    user = get_user_from_token(session, body.refresh_token, "refresh")
+    user = rotate_refresh_token(session, body.refresh_token)
 
-    return issue_tokens(user)
+    return issue_tokens(session, user)

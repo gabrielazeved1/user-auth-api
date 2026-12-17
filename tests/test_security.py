@@ -3,8 +3,10 @@ from http import HTTPStatus
 from zoneinfo import ZoneInfo
 
 from jwt import decode, encode
+from sqlalchemy import select
 
 from user_auth_api import security
+from user_auth_api.models import RefreshToken
 from user_auth_api.security import (
     create_access_token,
     create_refresh_token,
@@ -25,16 +27,20 @@ def test_create_access_token():
     assert "exp" in decoded
 
 
-def test_create_refresh_token():
-    token = create_refresh_token({"sub": "1"})
+def test_create_refresh_token(session, user):
+    token = create_refresh_token(session, user)
+    session.commit()
 
     decoded = decode(
         token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
     )
+    db_token = session.scalar(select(RefreshToken))
 
-    assert decoded["sub"] == "1"
+    assert decoded["sub"] == str(user.id)
     assert decoded["type"] == "refresh"
-    assert "exp" in decoded
+    assert decoded["jti"] == db_token.jti
+    assert db_token.user_id == user.id
+    assert not db_token.revoked
 
 
 def test_invalid_token_returns_401(client):
@@ -127,8 +133,8 @@ def test_refresh_with_invalid_token_returns_401(client):
     assert response.json() == {"detail": "Could not validate credentials"}
 
 
-def test_refresh_token_on_protected_route_returns_401(client, user):
-    refresh = create_refresh_token({"sub": str(user.id)})
+def test_refresh_token_on_protected_route_returns_401(client, session, user):
+    refresh = create_refresh_token(session, user)
 
     response = client.get(
         "/users/", headers={"Authorization": f"Bearer {refresh}"}
