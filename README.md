@@ -16,6 +16,7 @@ O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e b
 - **100% de cobertura** de testes, exigida no CI
 - pipeline de CI no GitHub Actions (lint, formatação e testes)
 - Docker Compose com PostgreSQL e migrations aplicadas na subida
+- refresh token revogável, com rotação a cada uso e detecção de reuso
 - tokens tipados: access e refresh não são intercambiáveis
 - login com tempo de resposta constante, evitando descobrir emails cadastrados
 - código organizado em routers, com dependências via `Annotated` e tipagem completa
@@ -25,6 +26,8 @@ O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e b
 - cadastro de usuários com senha armazenada em hash **Argon2**
 - login via OAuth2 password flow, retornando **access token** (30 min) e **refresh token** (7 dias)
 - renovação de sessão via refresh token, sem precisar da senha
+- logout que revoga o refresh token no servidor
+- troca de senha encerra todas as sessões abertas
 - validação de entrada: senha com no mínimo 8 caracteres, username de 3 a 30 caracteres (letras, números e `_`)
 - paginação com limites (`skip >= 0`, `limit` entre 1 e 100)
 - token identifica o usuário pelo `id`, continuando válido após troca de email
@@ -61,6 +64,7 @@ O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e b
 | `DELETE` | `/users/{id}` | remove o próprio usuário (`204`) | sim |
 | `POST` | `/token` | gera access e refresh token | não |
 | `POST` | `/token/refresh` | renova os tokens | refresh token |
+| `POST` | `/logout` | revoga o refresh token (`204`) | refresh token |
 
 ## Fluxo de autenticação
 
@@ -118,6 +122,26 @@ curl -X POST http://localhost:8000/token/refresh \
 ```
 
 Cada token carrega um claim `type`: o refresh token é recusado nas rotas protegidas e o access token é recusado no `/token/refresh`.
+
+### 5. Logout
+
+```bash
+curl -X POST http://localhost:8000/logout \
+  -H "Content-Type: application/json" \
+  -d '{"refresh_token": "<refresh_token>"}'
+```
+
+### Como a revogação funciona
+
+Cada refresh token tem um identificador único (`jti`) registrado na tabela `refresh_tokens`. O token em si nunca é salvo.
+
+- **rotação**: cada uso do `/token/refresh` revoga o token usado e emite um novo
+- **detecção de reuso**: se um token já revogado for apresentado de novo, todas as sessões do usuário são revogadas, porque isso indica que o token vazou
+- **logout**: revoga só o token informado, sem afetar outras sessões
+- **troca de senha**: revoga todas as sessões do usuário
+- **exclusão de conta**: os tokens do usuário são apagados junto
+
+O access token continua stateless: depois de revogar uma sessão, um access token já emitido segue válido até expirar (30 minutos por padrão).
 
 ### Erros
 
@@ -191,8 +215,9 @@ Roda lint, testes com cobertura e gera o relatório HTML em `htmlcov/`. Os teste
 | Arquivo | O que cobre |
 | --- | --- |
 | `tests/test_app.py` | endpoints, permissões, conflitos, validação e paginação |
-| `tests/test_security.py` | JWT, refresh token, tokens inválidos e expirados, enumeração de usuários |
-| `tests/test_db.py` | persistência do modelo |
+| `tests/test_security.py` | JWT, tokens inválidos e expirados, enumeração de usuários |
+| `tests/test_refresh_token.py` | rotação, detecção de reuso, logout e revogação por troca de senha |
+| `tests/test_db.py` | persistência dos modelos e exclusão em cascata |
 | `tests/conftest.py` | fixtures de banco, cliente, usuários e token |
 
 Lint e formatação:
@@ -208,12 +233,12 @@ poetry run task format
 user_auth_api/
 ├── app.py           # criação da app e health check
 ├── routers/
-│   ├── auth.py      # login e refresh token
+│   ├── auth.py      # login, refresh e logout
 │   └── users.py     # crud de usuários
 ├── database.py      # engine e sessão
 ├── models.py        # modelos SQLAlchemy
 ├── schemas.py       # schemas Pydantic
-├── security.py      # hash de senha, JWT e usuário autenticado
+├── security.py      # hash de senha, JWT, revogação e usuário autenticado
 └── settings.py      # configuração via variáveis de ambiente
 migrations/        # migrations Alembic
 tests/             # testes
