@@ -91,6 +91,7 @@ def test_delete_user(client, user, token):
 
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {"message": "User deleted"}
+    assert client.get("/users/").json() == {"users": []}
 
 
 def test_get_token(client, user):
@@ -102,4 +103,101 @@ def test_get_token(client, user):
 
     assert response.status_code == HTTPStatus.OK
     assert "access_token" in token
-    assert "token_type" in token
+    assert token["token_type"] == "bearer"
+
+
+def test_create_user_with_existing_username_returns_409(client, user):
+    response = client.post(
+        "/users/",
+        json={
+            "username": user.username,
+            "email": "novo@example.com",
+            "password": "secret",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert response.json() == {"detail": "Username already exists"}
+
+
+def test_create_user_with_existing_email_returns_409(client, user):
+    response = client.post(
+        "/users/",
+        json={
+            "username": "novo",
+            "email": user.email,
+            "password": "secret",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert response.json() == {"detail": "Email already exists"}
+
+
+def test_update_user_changes_password(client, user, token):
+    client.put(
+        f"/users/{user.id}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": user.username,
+            "email": user.email,
+            "password": "novasenha",
+        },
+    )
+
+    old = client.post(
+        "/token",
+        data={"username": user.email, "password": user.clean_password},
+    )
+    new = client.post(
+        "/token",
+        data={"username": user.email, "password": "novasenha"},
+    )
+
+    assert old.status_code == HTTPStatus.UNAUTHORIZED
+    assert new.status_code == HTTPStatus.OK
+
+
+def test_update_other_user_returns_403(client, other_user, token):
+    response = client.put(
+        f"/users/{other_user.id}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": "bob",
+            "email": "bob@example.com",
+            "password": "mynewpassword",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert response.json() == {"detail": "Not enough permissions"}
+
+
+def test_delete_other_user_returns_403(client, other_user, token):
+    response = client.delete(
+        f"/users/{other_user.id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert response.json() == {"detail": "Not enough permissions"}
+
+
+def test_get_token_with_unknown_email_returns_401(client):
+    response = client.post(
+        "/token",
+        data={"username": "naoexiste@test.com", "password": "secret"},
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Incorrect email or password"}
+
+
+def test_get_token_with_wrong_password_returns_401(client, user):
+    response = client.post(
+        "/token",
+        data={"username": user.email, "password": "senhaerrada"},
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Incorrect email or password"}

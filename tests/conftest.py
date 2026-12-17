@@ -66,13 +66,27 @@ def user(session):
     user = User(
         username="Teste",
         email="teste@test.com",
-        password=get_password_hash("testtest"),
+        password=get_password_hash(password),
     )
     session.add(user)
     session.commit()
     session.refresh(user)
 
     user.clean_password = password
+
+    return user
+
+
+@pytest.fixture
+def other_user(session):
+    user = User(
+        username="outro",
+        email="outro@test.com",
+        password=get_password_hash("outrooutro"),
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
 
     return user
 
