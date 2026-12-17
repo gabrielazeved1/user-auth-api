@@ -1,5 +1,8 @@
 from http import HTTPStatus
 
+from sqlalchemy import select
+
+from user_auth_api.models import User
 from user_auth_api.schemas import UserPublic
 
 
@@ -27,15 +30,20 @@ def test_create_user(client):
     }
 
 
-def test_read_users_empty(client):
-    response = client.get("/users")
-    assert response.status_code == HTTPStatus.OK
-    assert response.json() == {"users": []}
-
-
-def test_read_users_with_users(client, user):
-    user_schema = UserPublic.model_validate(user).model_dump()
+def test_read_users_without_token_returns_401(client):
     response = client.get("/users/")
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Not authenticated"}
+
+
+def test_read_users(client, user, token):
+    user_schema = UserPublic.model_validate(user).model_dump()
+    response = client.get(
+        "/users/", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == HTTPStatus.OK
     assert response.json() == {"users": [user_schema]}
 
 
@@ -83,7 +91,7 @@ def test_update_user_with_existing_username_returns_409(client, user, token):
     }
 
 
-def test_delete_user(client, user, token):
+def test_delete_user(client, session, user, token):
     response = client.delete(
         f"/users/{user.id}",
         headers={"Authorization": f"Bearer {token}"},
@@ -91,7 +99,7 @@ def test_delete_user(client, user, token):
 
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {"message": "User deleted"}
-    assert client.get("/users/").json() == {"users": []}
+    assert session.scalar(select(User).where(User.id == user.id)) is None
 
 
 def test_get_token(client, user):
