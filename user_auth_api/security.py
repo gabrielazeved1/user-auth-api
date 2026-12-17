@@ -40,6 +40,16 @@ def create_refresh_token(data: dict):
     )
 
 
+def issue_tokens(user: User):
+    data = {"sub": user.email}
+
+    return {
+        "access_token": create_access_token(data),
+        "refresh_token": create_refresh_token(data),
+        "token_type": "bearer",
+    }
+
+
 def get_password_hash(password: str):
     return pwd_context.hash(password)
 
