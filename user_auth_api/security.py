@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from http import HTTPStatus
+from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException
@@ -9,7 +10,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from user_auth_api.database import get_session
+from user_auth_api.database import SessionDep
 from user_auth_api.models import User
 from user_auth_api.settings import settings
 
@@ -78,7 +79,10 @@ def get_user_from_token(session: Session, token: str, token_type: str):
 
 
 def get_current_user(
-    session: Session = Depends(get_session),
-    token: str = Depends(oauth2_scheme),
+    session: SessionDep,
+    token: Annotated[str, Depends(oauth2_scheme)],
 ):
     return get_user_from_token(session, token, "access")
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]

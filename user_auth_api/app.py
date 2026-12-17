@@ -1,12 +1,12 @@
 from http import HTTPStatus
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from user_auth_api.database import get_session
+from user_auth_api.database import SessionDep
 from user_auth_api.models import User
 from user_auth_api.schemas import (
     Message,
@@ -17,9 +17,9 @@ from user_auth_api.schemas import (
     UserSchema,
 )
 from user_auth_api.security import (
+    CurrentUser,
     create_access_token,
     create_refresh_token,
-    get_current_user,
     get_password_hash,
     get_user_from_token,
     verify_password,
@@ -38,7 +38,7 @@ def read_root():
 
 
 @app.post("/users/", status_code=HTTPStatus.CREATED, response_model=UserPublic)
-def create_user(user: UserSchema, session: Session = Depends(get_session)):
+def create_user(user: UserSchema, session: SessionDep):
     db_user = session.scalar(
         select(User).where(
             (User.username == user.username) | (User.email == user.email)
@@ -74,10 +74,10 @@ def create_user(user: UserSchema, session: Session = Depends(get_session)):
 
 @app.get("/users/", response_model=UserList)
 def read_users(
+    session: SessionDep,
+    current_user: CurrentUser,
     skip: int = 0,
     limit: int = 100,
-    session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
 ):
     users = session.scalars(select(User).offset(skip).limit(limit)).all()
     return {"users": users}
@@ -87,8 +87,8 @@ def read_users(
 def update_user(
     user_id: int,
     user: UserSchema,
-    session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    session: SessionDep,
+    current_user: CurrentUser,
 ):
     if current_user.id != user_id:
         raise HTTPException(
@@ -113,8 +113,8 @@ def update_user(
 @app.delete("/users/{user_id}", response_model=Message)
 def delete_user(
     user_id: int,
-    session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    session: SessionDep,
+    current_user: CurrentUser,
 ):
     if current_user.id != user_id:
         raise HTTPException(
@@ -129,8 +129,8 @@ def delete_user(
 
 @app.post("/token", response_model=Token)
 def login_for_access_token(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    session: Session = Depends(get_session),
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    session: SessionDep,
 ):
     user = session.scalar(select(User).where(User.email == form_data.username))
 
@@ -152,7 +152,7 @@ def login_for_access_token(
 @app.post("/token/refresh", response_model=Token)
 def refresh_access_token(
     body: RefreshTokenRequest,
-    session: Session = Depends(get_session),
+    session: SessionDep,
 ):
     user = get_user_from_token(session, body.refresh_token, "refresh")
 
