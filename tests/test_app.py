@@ -98,8 +98,8 @@ def test_delete_user(client, session, user, token):
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == HTTPStatus.OK
-    assert response.json() == {"message": "User deleted"}
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert response.content == b""
     assert session.scalar(select(User).where(User.id == user.id)) is None
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from user_auth_api.database import SessionDep
 from user_auth_api.models import User
-from user_auth_api.schemas import Message, UserList, UserPublic, UserSchema
+from user_auth_api.schemas import UserList, UserPublic, UserSchema
 from user_auth_api.security import CurrentUser, get_password_hash
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -83,12 +83,12 @@ def update_user(
         )
 
 
-@router.delete("/{user_id}", response_model=Message)
+@router.delete("/{user_id}", status_code=HTTPStatus.NO_CONTENT)
 def delete_user(
     user_id: int,
     session: SessionDep,
     current_user: CurrentUser,
-) -> dict[str, str]:
+) -> None:
     if current_user.id != user_id:
         raise HTTPException(
             status_code=HTTPStatus.FORBIDDEN, detail="Not enough permissions"
@@ -96,5 +96,3 @@ def delete_user(
 
     session.delete(current_user)
     session.commit()
-
-    return {"message": "User deleted"}
