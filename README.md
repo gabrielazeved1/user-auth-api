@@ -7,6 +7,10 @@
 
 API REST para cadastro e gerenciamento de usuários com autenticação JWT, construída com FastAPI, SQLAlchemy 2 e PostgreSQL.
 
+## Objetivo
+
+O objetivo não foi acumular funcionalidades, e sim construir uma API enxuta e bem feita: **segura**, **bem testada** e com **código limpo**.
+
 ## Destaques
 
 - **100% de cobertura** de testes, exigida no CI
