@@ -1,6 +1,7 @@
 # User Auth API
 
 [![ci](https://github.com/gabrielazeved1/user-auth-api/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielazeved1/user-auth-api/actions/workflows/ci.yml)
+![tests](https://img.shields.io/badge/tests-51%20passing-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11+-blue)
 [![license](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
@@ -83,7 +84,7 @@ O access token é stateless: depois de revogar uma sessão, um access token já 
 poetry run task test
 ```
 
-- **100% de cobertura**, e o CI falha se ela cair
+- **51 testes** com **100% de cobertura**, e o CI falha se ela cair
 - **isolamento total**: cada teste roda em um SQLite em memória novo, injetado via `dependency_overrides` do FastAPI
 - **casos de erro, não só o caminho feliz**: conflitos, permissões, validação, paginação, tokens inválidos, expirados e do tipo errado
 - **testes de segurança**: enumeração de usuários (verifica que o hash falso é usado), reuso de refresh token, refresh token usado como access token
@@ -91,13 +92,13 @@ poetry run task test
 - **datas determinísticas**: os timestamps são fixados via eventos do SQLAlchemy, sem depender do relógio
 - **fixtures reutilizáveis** (`user`, `other_user`, `token`) e `parametrize` para variações de entrada
 
-| Arquivo | O que cobre |
-| --- | --- |
-| `tests/test_app.py` | endpoints, permissões, conflitos, validação e paginação |
-| `tests/test_security.py` | JWT, tokens inválidos e expirados, enumeração de usuários |
-| `tests/test_refresh_token.py` | rotação, detecção de reuso, logout e revogação por troca de senha |
-| `tests/test_db.py` | persistência dos modelos e exclusão em cascata |
-| `tests/conftest.py` | fixtures de banco, cliente, usuários e token |
+| Arquivo | Testes | O que cobre |
+| --- | --- | --- |
+| `tests/test_app.py` | 27 | endpoints, permissões, conflitos, validação e paginação |
+| `tests/test_security.py` | 13 | JWT, tokens inválidos e expirados, enumeração de usuários |
+| `tests/test_refresh_token.py` | 9 | rotação, detecção de reuso, logout e revogação por troca de senha |
+| `tests/test_db.py` | 2 | persistência dos modelos e exclusão em cascata |
+| `tests/conftest.py` | - | fixtures de banco, cliente, usuários e token |
 
 ## Automação
 
