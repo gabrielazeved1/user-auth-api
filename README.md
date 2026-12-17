@@ -1,83 +1,146 @@
 # User Auth API
 
-API RESTful para gerenciamento de usuários com autenticação JWT, construída com FastAPI.
+[![ci](https://github.com/gabrielazeved1/user-auth-api/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielazeved1/user-auth-api/actions/workflows/ci.yml)
+![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
+![python](https://img.shields.io/badge/python-3.11+-blue)
+[![license](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-## Tecnologias
+API REST para cadastro e gerenciamento de usuários com autenticação JWT, construída com FastAPI, SQLAlchemy 2 e PostgreSQL.
+
+## Destaques
+
+- **100% de cobertura** de testes, exigida no CI
+- pipeline de CI no GitHub Actions (lint, formatação e testes)
+- Docker Compose com PostgreSQL e migrations aplicadas na subida
+
+## Funcionalidades
+
+- cadastro de usuários com senha armazenada em hash **Argon2**
+- login via OAuth2 password flow, retornando um **JWT** com expiração
+- edição e remoção protegidas: cada usuário só altera a própria conta
+- respostas de erro consistentes: `401`, `403`, `409`
+- migrations versionadas com Alembic
+- documentação interativa gerada automaticamente (Swagger / ReDoc)
+
+## Stack
 
 | Ferramenta | Uso |
-|---|---|
-| **FastAPI** | Framework web e geração automática de docs |
-| **SQLAlchemy** | ORM para interação com o banco de dados |
-| **Alembic** | Migrações de banco de dados |
-| **Pydantic** | Validação de dados e schemas |
-| **PyJWT** | Geração e verificação de tokens JWT |
-| **pwdlib** | Hashing seguro de senhas (Argon2) |
-| **Poetry** | Gerenciamento de dependências |
-| **Pytest** | Testes unitários e de integração |
-| **Ruff** | Linting e formatação de código |
-| **SQLite** | Banco de dados para desenvolvimento |
+| --- | --- |
+| FastAPI | framework web e OpenAPI |
+| SQLAlchemy 2 | ORM |
+| Alembic | migrations |
+| Pydantic / pydantic-settings | validação e configuração |
+| PyJWT | geração e validação de tokens |
+| pwdlib (Argon2) | hash de senhas |
+| PostgreSQL / SQLite | banco (Docker / desenvolvimento local) |
+| Pytest + pytest-cov | testes e cobertura |
+| Ruff | lint e formatação |
+| Docker Compose | ambiente de execução |
+| GitHub Actions | CI |
 
 ## Endpoints
 
 | Método | Rota | Descrição | Auth |
-|---|---|---|---|
-| `GET` | `/` | Mensagem de boas-vindas | Não |
-| `POST` | `/users/` | Criar usuário | Não |
-| `GET` | `/users/` | Listar usuários | Não |
-| `PUT` | `/users/{id}` | Atualizar usuário | Sim |
-| `DELETE` | `/users/{id}` | Deletar usuário | Sim |
-| `POST` | `/token` | Gerar token JWT | Não |
+| --- | --- | --- | --- |
+| `GET` | `/` | health check | não |
+| `POST` | `/users/` | cria usuário | não |
+| `GET` | `/users/` | lista usuários (`skip`, `limit`) | não |
+| `PUT` | `/users/{id}` | atualiza o próprio usuário | sim |
+| `DELETE` | `/users/{id}` | remove o próprio usuário | sim |
+| `POST` | `/token` | gera token JWT | não |
 
-## Configuração
+## Fluxo de autenticação
 
-### Pré-requisitos
+### 1. Criar um usuário
 
-- Python 3.11+
-- Poetry
+```bash
+curl -X POST http://localhost:8000/users/ \
+  -H "Content-Type: application/json" \
+  -d '{"username": "alice", "email": "alice@example.com", "password": "secret"}'
+```
 
-### 1. Clonar o repositório
+```json
+{"id": 1, "username": "alice", "email": "alice@example.com"}
+```
+
+### 2. Gerar o token
+
+O endpoint segue o padrão OAuth2 (form data). O **email** vai no campo `username`:
+
+```bash
+curl -X POST http://localhost:8000/token \
+  -d "username=alice@example.com&password=secret"
+```
+
+```json
+{"access_token": "eyJhbGciOi...", "token_type": "bearer"}
+```
+
+### 3. Usar o token nas rotas protegidas
+
+```bash
+curl -X PUT http://localhost:8000/users/1 \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"username": "alice", "email": "alice@example.com", "password": "nova-senha"}'
+```
+
+| Situação | Status |
+| --- | --- |
+| token ausente, inválido ou expirado | `401 Unauthorized` |
+| tentar alterar outro usuário | `403 Forbidden` |
+| username ou email já cadastrado | `409 Conflict` |
+
+## Como rodar
+
+### Com Docker (recomendado)
+
+Pré-requisito: Docker com Compose.
 
 ```bash
 git clone https://github.com/gabrielazeved1/user-auth-api.git
 cd user-auth-api
-```
-
-### 2. Instalar dependências
-
-```bash
-poetry install
-```
-
-### 3. Variáveis de ambiente
-
-Copie o arquivo de exemplo e preencha os valores:
-
-```bash
 cp .env.sample .env
 ```
 
-```ini
-DATABASE_URL="sqlite:///database.db"
-SECRET_KEY="sua_chave_secreta_aqui"
-ALGORITHM="HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-```
-
-### 4. Migrações do banco de dados
+Gere uma chave e coloque em `SECRET_KEY` no `.env`:
 
 ```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+```bash
+docker compose up --build
+```
+
+A API sobe com PostgreSQL e as migrations são aplicadas automaticamente.
+
+### Local
+
+Pré-requisitos: Python 3.11+ e [Poetry](https://python-poetry.org/).
+
+```bash
+poetry install
+cp .env.sample .env          # ajuste o SECRET_KEY
 poetry run alembic upgrade head
-```
-
-### 5. Executar
-
-```bash
 poetry run task run
 ```
 
-Acesse em: [http://127.0.0.1:8000](http://127.0.0.1:8000)
+Localmente o banco padrão é SQLite (`DATABASE_URL` no `.env`).
 
-Documentação interativa: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+### Documentação interativa
+
+- Swagger: <http://localhost:8000/docs>
+- ReDoc: <http://localhost:8000/redoc>
+
+## Variáveis de ambiente
+
+| Variável | Descrição | Padrão |
+| --- | --- | --- |
+| `DATABASE_URL` | URL de conexão do SQLAlchemy | obrigatória |
+| `SECRET_KEY` | chave de assinatura dos tokens | obrigatória |
+| `ALGORITHM` | algoritmo do JWT | `HS256` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | validade do token | `30` |
 
 ## Testes
 
@@ -85,36 +148,38 @@ Documentação interativa: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/do
 poetry run task test
 ```
 
-Arquivos de teste:
+Roda lint, testes com cobertura e gera o relatório HTML em `htmlcov/`. Os testes usam SQLite em memória, isolado a cada teste, via `dependency_overrides` do FastAPI.
 
-- `tests/test_app.py` — endpoints da API
-- `tests/test_db.py` — operações no banco de dados
-- `tests/test_security.py` — hashing e JWT
-- `tests/conftest.py` — fixtures com banco SQLite em memória
+| Arquivo | O que cobre |
+| --- | --- |
+| `tests/test_app.py` | endpoints, permissões e conflitos |
+| `tests/test_security.py` | geração e validação de JWT, tokens inválidos e expirados |
+| `tests/test_db.py` | persistência do modelo |
+| `tests/conftest.py` | fixtures de banco, cliente, usuários e token |
 
-## Qualidade de código
+Lint e formatação:
 
 ```bash
-# Verificar problemas
 poetry run task lint
-
-# Corrigir automaticamente
-poetry run task pre_format
-
-# Formatar
 poetry run task format
 ```
 
-## Estrutura do projeto
+## Estrutura
 
-```
+```text
 user_auth_api/
-├── app.py         # Rotas e endpoints
-├── database.py    # Conexão com o banco
-├── models.py      # Modelos SQLAlchemy
-├── schemas.py     # Schemas Pydantic
-├── security.py    # JWT e hashing
-└── settings.py    # Variáveis de ambiente
-migrations/        # Migrações Alembic
-tests/             # Suite de testes
+├── app.py         # rotas
+├── database.py    # engine e sessão
+├── models.py      # modelos SQLAlchemy
+├── schemas.py     # schemas Pydantic
+├── security.py    # hash de senha e JWT
+└── settings.py    # configuração via variáveis de ambiente
+migrations/        # migrations Alembic
+tests/             # testes
+Dockerfile
+compose.yaml
 ```
+
+## Licença
+
+[MIT](LICENSE)
