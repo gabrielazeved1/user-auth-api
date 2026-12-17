@@ -30,4 +30,4 @@ jobs:
           poetry run ruff format --check
 
       - name: testes
-        run: poetry run pytest --cov=user_auth_api --cov-report=term-missing
+        run: poetry run pytest --cov=user_auth_api --cov-report=term-missing --cov-fail-under=100
