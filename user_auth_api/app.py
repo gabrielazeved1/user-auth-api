@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session
 
 from user_auth_api.database import get_session
 from user_auth_api.models import User
-from user_auth_api.schemas import Message, Token, UserList, UserPublic, UserSchema
+from user_auth_api.schemas import (
+    Message,
+    Token,
+    UserList,
+    UserPublic,
+    UserSchema,
+)
 from user_auth_api.security import (
     create_access_token,
     get_current_user,
