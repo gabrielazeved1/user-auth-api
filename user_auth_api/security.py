@@ -44,7 +44,7 @@ def create_refresh_token(data: dict) -> str:
 
 
 def issue_tokens(user: User) -> dict[str, str]:
-    data = {"sub": user.email}
+    data = {"sub": str(user.id)}
 
     return {
         "access_token": create_access_token(data),
@@ -94,12 +94,12 @@ def get_user_from_token(session: Session, token: str, token_type: str) -> User:
     except InvalidTokenError:
         raise credentials_exception
 
-    subject_email = payload.get("sub")
+    subject = payload.get("sub", "")
 
-    if not subject_email or payload.get("type") != token_type:
+    if payload.get("type") != token_type or not subject.isdigit():
         raise credentials_exception
 
-    user = session.scalar(select(User).where(User.email == subject_email))
+    user = session.get(User, int(subject))
 
     if not user:
         raise credentials_exception

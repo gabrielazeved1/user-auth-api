@@ -26,13 +26,13 @@ def test_create_access_token():
 
 
 def test_create_refresh_token():
-    token = create_refresh_token({"sub": "teste@test.com"})
+    token = create_refresh_token({"sub": "1"})
 
     decoded = decode(
         token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
     )
 
-    assert decoded["sub"] == "teste@test.com"
+    assert decoded["sub"] == "1"
     assert decoded["type"] == "refresh"
     assert "exp" in decoded
 
@@ -60,7 +60,7 @@ def test_token_without_sub_returns_401(client):
 
 
 def test_token_for_missing_user_returns_401(client):
-    data = {"sub": "test@test"}
+    data = {"sub": "999"}
     token = create_access_token(data)
 
     response = client.delete(
@@ -75,7 +75,7 @@ def test_token_for_missing_user_returns_401(client):
 def test_expired_token_returns_401(client, user):
     expired = datetime.now(tz=ZoneInfo("UTC")) - timedelta(minutes=1)
     token = encode(
-        {"sub": user.email, "exp": expired},
+        {"sub": str(user.id), "exp": expired},
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
@@ -128,7 +128,7 @@ def test_refresh_with_invalid_token_returns_401(client):
 
 
 def test_refresh_token_on_protected_route_returns_401(client, user):
-    refresh = create_refresh_token({"sub": user.email})
+    refresh = create_refresh_token({"sub": str(user.id)})
 
     response = client.get(
         "/users/", headers={"Authorization": f"Bearer {refresh}"}
@@ -155,3 +155,31 @@ def test_login_with_unknown_email_still_verifies_password(client, monkeypatch):
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     assert calls == [("senha1234", security.DUMMY_PASSWORD_HASH)]
+
+
+def test_token_with_non_numeric_sub_returns_401(client):
+    token = create_access_token({"sub": "teste@test.com"})
+
+    response = client.get(
+        "/users/", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_token_stays_valid_after_email_change(client, user, token):
+    headers = {"Authorization": f"Bearer {token}"}
+    client.put(
+        f"/users/{user.id}",
+        headers=headers,
+        json={
+            "username": user.username,
+            "email": "novoemail@test.com",
+            "password": "senha1234",
+        },
+    )
+
+    response = client.get("/users/", headers=headers)
+
+    assert response.status_code == HTTPStatus.OK
