@@ -19,7 +19,7 @@ def test_create_user(client):
         json={
             "username": "alice",
             "email": "alice@example.com",
-            "password": "secret",
+            "password": "senha1234",
         },
     )
     assert response.status_code == HTTPStatus.CREATED
@@ -71,7 +71,7 @@ def test_update_user_with_existing_username_returns_409(client, user, token):
         json={
             "username": "fausto",
             "email": "fausto@example.com",
-            "password": "secret",
+            "password": "senha1234",
         },
     )
 
@@ -120,7 +120,7 @@ def test_create_user_with_existing_username_returns_409(client, user):
         json={
             "username": user.username,
             "email": "novo@example.com",
-            "password": "secret",
+            "password": "senha1234",
         },
     )
 
@@ -134,7 +134,7 @@ def test_create_user_with_existing_email_returns_409(client, user):
         json={
             "username": "novo",
             "email": user.email,
-            "password": "secret",
+            "password": "senha1234",
         },
     )
 
@@ -194,7 +194,7 @@ def test_delete_other_user_returns_403(client, other_user, token):
 def test_get_token_with_unknown_email_returns_401(client):
     response = client.post(
         "/token",
-        data={"username": "naoexiste@test.com", "password": "secret"},
+        data={"username": "naoexiste@test.com", "password": "senha1234"},
     )
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
@@ -209,3 +209,30 @@ def test_get_token_with_wrong_password_returns_401(client, user):
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     assert response.json() == {"detail": "Incorrect email or password"}
+
+
+def test_create_user_with_short_password_returns_422(client):
+    response = client.post(
+        "/users/",
+        json={
+            "username": "alice",
+            "email": "alice@example.com",
+            "password": "curta",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_update_user_with_short_password_returns_422(client, user, token):
+    response = client.put(
+        f"/users/{user.id}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": user.username,
+            "email": user.email,
+            "password": "curta",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
