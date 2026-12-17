@@ -22,7 +22,11 @@ from user_auth_api.security import (
     verify_password,
 )
 
-app = FastAPI()
+app = FastAPI(
+    title="User Auth API",
+    description="API REST de usuários com autenticação JWT.",
+    version="0.1.0",
+)
 
 
 @app.get("/", status_code=HTTPStatus.OK, response_model=Message)
