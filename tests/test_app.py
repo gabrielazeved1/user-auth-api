@@ -273,3 +273,21 @@ def test_create_user_with_invalid_username_returns_422(client, username):
     )
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_update_conflict_keeps_session_usable(client, user, other_user, token):
+    headers = {"Authorization": f"Bearer {token}"}
+    client.put(
+        f"/users/{user.id}",
+        headers=headers,
+        json={
+            "username": other_user.username,
+            "email": user.email,
+            "password": "senha1234",
+        },
+    )
+
+    response = client.get("/users/", headers=headers)
+
+    assert response.status_code == HTTPStatus.OK
+    assert user.username == "Teste"

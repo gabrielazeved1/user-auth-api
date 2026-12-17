@@ -81,6 +81,7 @@ def update_user(
         return current_user
 
     except IntegrityError:
+        session.rollback()
         raise HTTPException(
             status_code=HTTPStatus.CONFLICT,
             detail="Username or Email already exists",
