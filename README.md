@@ -12,13 +12,16 @@ API REST para cadastro e gerenciamento de usuários com autenticação JWT, cons
 - **100% de cobertura** de testes, exigida no CI
 - pipeline de CI no GitHub Actions (lint, formatação e testes)
 - Docker Compose com PostgreSQL e migrations aplicadas na subida
+- tokens tipados: access e refresh não são intercambiáveis
 
 ## Funcionalidades
 
 - cadastro de usuários com senha armazenada em hash **Argon2**
-- login via OAuth2 password flow, retornando um **JWT** com expiração
-- edição e remoção protegidas: cada usuário só altera a própria conta
-- respostas de erro consistentes: `401`, `403`, `409`
+- login via OAuth2 password flow, retornando **access token** (30 min) e **refresh token** (7 dias)
+- renovação de sessão via refresh token, sem precisar da senha
+- senha com no mínimo 8 caracteres
+- listagem, edição e remoção protegidas: cada usuário só altera a própria conta
+- respostas de erro consistentes: `401`, `403`, `409`, `422`
 - migrations versionadas com Alembic
 - documentação interativa gerada automaticamente (Swagger / ReDoc)
 
@@ -44,10 +47,11 @@ API REST para cadastro e gerenciamento de usuários com autenticação JWT, cons
 | --- | --- | --- | --- |
 | `GET` | `/` | health check | não |
 | `POST` | `/users/` | cria usuário | não |
-| `GET` | `/users/` | lista usuários (`skip`, `limit`) | não |
+| `GET` | `/users/` | lista usuários (`skip`, `limit`) | sim |
 | `PUT` | `/users/{id}` | atualiza o próprio usuário | sim |
 | `DELETE` | `/users/{id}` | remove o próprio usuário | sim |
-| `POST` | `/token` | gera token JWT | não |
+| `POST` | `/token` | gera access e refresh token | não |
+| `POST` | `/token/refresh` | renova os tokens | refresh token |
 
 ## Fluxo de autenticação
 
@@ -56,7 +60,7 @@ API REST para cadastro e gerenciamento de usuários com autenticação JWT, cons
 ```bash
 curl -X POST http://localhost:8000/users/ \
   -H "Content-Type: application/json" \
-  -d '{"username": "alice", "email": "alice@example.com", "password": "secret"}'
+  -d '{"username": "alice", "email": "alice@example.com", "password": "senha1234"}'
 ```
 
 ```json
@@ -69,14 +73,23 @@ O endpoint segue o padrão OAuth2 (form data). O **email** vai no campo `usernam
 
 ```bash
 curl -X POST http://localhost:8000/token \
-  -d "username=alice@example.com&password=secret"
+  -d "username=alice@example.com&password=senha1234"
 ```
 
 ```json
-{"access_token": "eyJhbGciOi...", "token_type": "bearer"}
+{
+  "access_token": "eyJhbGciOi...",
+  "refresh_token": "eyJhbGciOi...",
+  "token_type": "bearer"
+}
 ```
 
-### 3. Usar o token nas rotas protegidas
+### 3. Usar o access token nas rotas protegidas
+
+```bash
+curl http://localhost:8000/users/ \
+  -H "Authorization: Bearer <access_token>"
+```
 
 ```bash
 curl -X PUT http://localhost:8000/users/1 \
@@ -85,11 +98,26 @@ curl -X PUT http://localhost:8000/users/1 \
   -d '{"username": "alice", "email": "alice@example.com", "password": "nova-senha"}'
 ```
 
+### 4. Renovar os tokens
+
+Quando o access token expirar, use o refresh token para obter um novo par:
+
+```bash
+curl -X POST http://localhost:8000/token/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refresh_token": "<refresh_token>"}'
+```
+
+Cada token carrega um claim `type`: o refresh token é recusado nas rotas protegidas e o access token é recusado no `/token/refresh`.
+
+### Erros
+
 | Situação | Status |
 | --- | --- |
 | token ausente, inválido ou expirado | `401 Unauthorized` |
 | tentar alterar outro usuário | `403 Forbidden` |
 | username ou email já cadastrado | `409 Conflict` |
+| senha com menos de 8 caracteres | `422 Unprocessable Entity` |
 
 ## Como rodar
 
@@ -140,7 +168,8 @@ Localmente o banco padrão é SQLite (`DATABASE_URL` no `.env`).
 | `DATABASE_URL` | URL de conexão do SQLAlchemy | obrigatória |
 | `SECRET_KEY` | chave de assinatura dos tokens | obrigatória |
 | `ALGORITHM` | algoritmo do JWT | `HS256` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | validade do token | `30` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | validade do access token | `30` |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | validade do refresh token | `7` |
 
 ## Testes
 
@@ -153,7 +182,7 @@ Roda lint, testes com cobertura e gera o relatório HTML em `htmlcov/`. Os teste
 | Arquivo | O que cobre |
 | --- | --- |
 | `tests/test_app.py` | endpoints, permissões e conflitos |
-| `tests/test_security.py` | geração e validação de JWT, tokens inválidos e expirados |
+| `tests/test_security.py` | geração e validação de JWT, refresh token, tokens inválidos e expirados |
 | `tests/test_db.py` | persistência do modelo |
 | `tests/conftest.py` | fixtures de banco, cliente, usuários e token |
 
