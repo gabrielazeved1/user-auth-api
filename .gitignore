@@ -1,0 +1,12 @@
+database.db
+example.db
+.env
+.DS_Store
+.vscode/
+__pycache__/
+*.pyc
+htmlcov/
+.coverage
+.venv/
+.pytest_cache/
+.ruff_cache/
