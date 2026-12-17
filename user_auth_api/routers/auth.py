@@ -21,7 +21,7 @@ router = APIRouter(tags=["auth"])
 def login_for_access_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     session: SessionDep,
-):
+) -> dict[str, str]:
     user = session.scalar(select(User).where(User.email == form_data.username))
 
     if not user:
@@ -40,7 +40,9 @@ def login_for_access_token(
 
 
 @router.post("/token/refresh", response_model=Token)
-def refresh_access_token(body: RefreshTokenRequest, session: SessionDep):
+def refresh_access_token(
+    body: RefreshTokenRequest, session: SessionDep
+) -> dict[str, str]:
     user = get_user_from_token(session, body.refresh_token, "refresh")
 
     return issue_tokens(user)

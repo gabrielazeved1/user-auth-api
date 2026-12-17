@@ -16,5 +16,5 @@ app.include_router(users.router)
 
 
 @app.get("/", status_code=HTTPStatus.OK, response_model=Message)
-def read_root():
+def read_root() -> dict[str, str]:
     return {"message": "Olá Mundo!"}

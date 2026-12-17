@@ -17,14 +17,16 @@ from user_auth_api.settings import settings
 pwd_context = PasswordHash.recommended()
 
 
-def _create_token(data: dict, expires_delta: timedelta, token_type: str):
+def _create_token(
+    data: dict, expires_delta: timedelta, token_type: str
+) -> str:
     to_encode = data.copy()
     expire = datetime.now(tz=ZoneInfo("UTC")) + expires_delta
     to_encode.update({"exp": expire, "type": token_type})
     return encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def create_access_token(data: dict):
+def create_access_token(data: dict) -> str:
     return _create_token(
         data,
         timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
@@ -32,7 +34,7 @@ def create_access_token(data: dict):
     )
 
 
-def create_refresh_token(data: dict):
+def create_refresh_token(data: dict) -> str:
     return _create_token(
         data,
         timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
@@ -40,7 +42,7 @@ def create_refresh_token(data: dict):
     )
 
 
-def issue_tokens(user: User):
+def issue_tokens(user: User) -> dict[str, str]:
     data = {"sub": user.email}
 
     return {
@@ -50,18 +52,18 @@ def issue_tokens(user: User):
     }
 
 
-def get_password_hash(password: str):
+def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
-def verify_password(plain_password: str, hashed_password: str):
+def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
-def get_user_from_token(session: Session, token: str, token_type: str):
+def get_user_from_token(session: Session, token: str, token_type: str) -> User:
     credentials_exception = HTTPException(
         status_code=HTTPStatus.UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -91,7 +93,7 @@ def get_user_from_token(session: Session, token: str, token_type: str):
 def get_current_user(
     session: SessionDep,
     token: Annotated[str, Depends(oauth2_scheme)],
-):
+) -> User:
     return get_user_from_token(session, token, "access")
 
 
