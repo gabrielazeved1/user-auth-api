@@ -92,3 +92,32 @@ def test_logout_with_invalid_token_returns_401(client):
     response = client.post("/logout", json={"refresh_token": "invalido"})
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+
+def update_password(client, user, password):
+    access = login(client, user)["access_token"]
+    client.put(
+        f"/users/{user.id}",
+        headers={"Authorization": f"Bearer {access}"},
+        json={
+            "username": user.username,
+            "email": user.email,
+            "password": password,
+        },
+    )
+
+
+def test_password_change_revokes_sessions(client, user):
+    token = login(client, user)["refresh_token"]
+
+    update_password(client, user, "novasenha123")
+
+    assert refresh(client, token).status_code == HTTPStatus.UNAUTHORIZED
+
+
+def test_update_with_same_password_keeps_sessions(client, user):
+    token = login(client, user)["refresh_token"]
+
+    update_password(client, user, user.clean_password)
+
+    assert refresh(client, token).status_code == HTTPStatus.OK

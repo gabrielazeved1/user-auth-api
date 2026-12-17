@@ -9,7 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from user_auth_api.database import SessionDep
 from user_auth_api.models import User
 from user_auth_api.schemas import UserList, UserPublic, UserSchema
-from user_auth_api.security import CurrentUser, get_password_hash
+from user_auth_api.security import (
+    CurrentUser,
+    get_password_hash,
+    revoke_user_refresh_tokens,
+    verify_password,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -67,6 +72,9 @@ def update_user(
             status_code=HTTPStatus.FORBIDDEN, detail="Not enough permissions"
         )
     try:
+        if not verify_password(user.password, current_user.password):
+            revoke_user_refresh_tokens(session, current_user.id)
+
         current_user.username = user.username
         current_user.password = get_password_hash(user.password)
         current_user.email = user.email
