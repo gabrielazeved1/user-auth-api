@@ -11,9 +11,8 @@ from sqlalchemy.orm import Session
 
 from user_auth_api.database import get_session
 from user_auth_api.models import User
-from user_auth_api.settings import Settings
+from user_auth_api.settings import settings
 
-settings = Settings()
 pwd_context = PasswordHash.recommended()
 
 

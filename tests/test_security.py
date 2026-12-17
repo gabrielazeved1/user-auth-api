@@ -7,8 +7,8 @@ from jwt import decode, encode
 from user_auth_api.security import (
     create_access_token,
     create_refresh_token,
-    settings,
 )
+from user_auth_api.settings import settings
 
 
 def test_create_access_token():
