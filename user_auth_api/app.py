@@ -10,6 +10,7 @@ from user_auth_api.database import get_session
 from user_auth_api.models import User
 from user_auth_api.schemas import (
     Message,
+    RefreshTokenRequest,
     Token,
     UserList,
     UserPublic,
@@ -17,8 +18,10 @@ from user_auth_api.schemas import (
 )
 from user_auth_api.security import (
     create_access_token,
+    create_refresh_token,
     get_current_user,
     get_password_hash,
+    get_user_from_token,
     verify_password,
 )
 
@@ -143,6 +146,24 @@ def login_for_access_token(
             detail="Incorrect email or password",
         )
 
-    access_token = create_access_token(data={"sub": user.email})
+    return _issue_tokens(user)
 
-    return {"access_token": access_token, "token_type": "bearer"}
+
+@app.post("/token/refresh", response_model=Token)
+def refresh_access_token(
+    body: RefreshTokenRequest,
+    session: Session = Depends(get_session),
+):
+    user = get_user_from_token(session, body.refresh_token, "refresh")
+
+    return _issue_tokens(user)
+
+
+def _issue_tokens(user: User):
+    data = {"sub": user.email}
+
+    return {
+        "access_token": create_access_token(data),
+        "refresh_token": create_refresh_token(data),
+        "token_type": "bearer",
+    }

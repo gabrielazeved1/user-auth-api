@@ -17,16 +17,27 @@ settings = Settings()
 pwd_context = PasswordHash.recommended()
 
 
-def create_access_token(data: dict):
+def _create_token(data: dict, expires_delta: timedelta, token_type: str):
     to_encode = data.copy()
-    expire = datetime.now(tz=ZoneInfo("UTC")) + timedelta(
-        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    expire = datetime.now(tz=ZoneInfo("UTC")) + expires_delta
+    to_encode.update({"exp": expire, "type": token_type})
+    return encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def create_access_token(data: dict):
+    return _create_token(
+        data,
+        timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "access",
     )
-    to_encode.update({"exp": expire})
-    encoded_jwt = encode(
-        to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM
+
+
+def create_refresh_token(data: dict):
+    return _create_token(
+        data,
+        timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        "refresh",
     )
-    return encoded_jwt
 
 
 def get_password_hash(password: str):
@@ -40,10 +51,7 @@ def verify_password(plain_password: str, hashed_password: str):
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
-def get_current_user(
-    session: Session = Depends(get_session),
-    token: str = Depends(oauth2_scheme),
-):
+def get_user_from_token(session: Session, token: str, token_type: str):
     credentials_exception = HTTPException(
         status_code=HTTPStatus.UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -54,12 +62,12 @@ def get_current_user(
         payload = decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
-        subject_email = payload.get("sub")
-
-        if not subject_email:
-            raise credentials_exception
-
     except InvalidTokenError:
+        raise credentials_exception
+
+    subject_email = payload.get("sub")
+
+    if not subject_email or payload.get("type") != token_type:
         raise credentials_exception
 
     user = session.scalar(select(User).where(User.email == subject_email))
@@ -68,3 +76,10 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+def get_current_user(
+    session: Session = Depends(get_session),
+    token: str = Depends(oauth2_scheme),
+):
+    return get_user_from_token(session, token, "access")

@@ -4,7 +4,11 @@ from zoneinfo import ZoneInfo
 
 from jwt import decode, encode
 
-from user_auth_api.security import create_access_token, settings
+from user_auth_api.security import (
+    create_access_token,
+    create_refresh_token,
+    settings,
+)
 
 
 def test_create_access_token():
@@ -16,6 +20,19 @@ def test_create_access_token():
     )
 
     assert decoded["test"] == data["test"]
+    assert decoded["type"] == "access"
+    assert "exp" in decoded
+
+
+def test_create_refresh_token():
+    token = create_refresh_token({"sub": "teste@test.com"})
+
+    decoded = decode(
+        token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+    )
+
+    assert decoded["sub"] == "teste@test.com"
+    assert decoded["type"] == "refresh"
     assert "exp" in decoded
 
 
@@ -65,6 +82,55 @@ def test_expired_token_returns_401(client, user):
     response = client.delete(
         f"/users/{user.id}",
         headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_refresh_token_returns_new_tokens(client, user):
+    tokens = client.post(
+        "/token",
+        data={"username": user.email, "password": user.clean_password},
+    ).json()
+
+    response = client.post(
+        "/token/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    new_tokens = response.json()
+
+    assert response.status_code == HTTPStatus.OK
+    assert new_tokens["token_type"] == "bearer"
+    assert "refresh_token" in new_tokens
+
+    users = client.get(
+        "/users/",
+        headers={"Authorization": f"Bearer {new_tokens['access_token']}"},
+    )
+    assert users.status_code == HTTPStatus.OK
+
+
+def test_refresh_with_access_token_returns_401(client, token):
+    response = client.post("/token/refresh", json={"refresh_token": token})
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_refresh_with_invalid_token_returns_401(client):
+    response = client.post(
+        "/token/refresh", json={"refresh_token": "token-invalido"}
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.json() == {"detail": "Could not validate credentials"}
+
+
+def test_refresh_token_on_protected_route_returns_401(client, user):
+    refresh = create_refresh_token({"sub": user.email})
+
+    response = client.get(
+        "/users/", headers={"Authorization": f"Bearer {refresh}"}
     )
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
