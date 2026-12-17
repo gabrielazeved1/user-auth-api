@@ -5,6 +5,10 @@ class Message(BaseModel):
     message: str
 
 
+class HealthCheck(BaseModel):
+    status: str
+
+
 class UserSchema(BaseModel):
     username: str = Field(
         min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$"

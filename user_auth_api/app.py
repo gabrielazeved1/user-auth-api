@@ -3,7 +3,7 @@ from http import HTTPStatus
 from fastapi import FastAPI
 
 from user_auth_api.routers import auth, users
-from user_auth_api.schemas import Message
+from user_auth_api.schemas import HealthCheck
 
 app = FastAPI(
     title="User Auth API",
@@ -15,6 +15,6 @@ app.include_router(auth.router)
 app.include_router(users.router)
 
 
-@app.get("/", status_code=HTTPStatus.OK, response_model=Message)
-def read_root() -> dict[str, str]:
-    return {"message": "Olá Mundo!"}
+@app.get("/health", status_code=HTTPStatus.OK, response_model=HealthCheck)
+def health_check() -> dict[str, str]:
+    return {"status": "ok"}

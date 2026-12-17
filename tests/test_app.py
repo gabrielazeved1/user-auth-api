@@ -7,11 +7,11 @@ from user_auth_api.models import User
 from user_auth_api.schemas import UserPublic
 
 
-def test_read_root_returns_hello(client):
-    response = client.get("/")
+def test_health_check(client):
+    response = client.get("/health")
 
     assert response.status_code == HTTPStatus.OK
-    assert response.json() == {"message": "Olá Mundo!"}
+    assert response.json() == {"status": "ok"}
 
 
 def test_create_user(client):
